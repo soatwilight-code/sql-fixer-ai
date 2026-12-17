@@ -1,5 +1,4 @@
 
-
 import re
 import streamlit as st
 import sqlfluff
@@ -179,15 +178,19 @@ LESSONS = {
 
 
 # ==========================================
-# 4. 입력창
+# 4. SQL 입력창
 # ==========================================
+
+if "sql_input" not in st.session_state:
+    st.session_state["sql_input"] = ""
 
 st.subheader("🔍 SQL 오류 검사")
 
 sql_code = st.text_area(
     "SQL 코드를 입력해 주세요.",
     placeholder="SELECT * FROM student;",
-    height=200
+    height=200,
+    key="sql_input"
 )
 
 st.caption("SQL Server 2019의 T-SQL 문법을 기준으로 검사합니다.")
@@ -224,7 +227,6 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
                 st.error(f"SQL 키워드 오타 {len(typos)}개를 발견했어요.")
 
                 corrected_sql = sql_code
-
                 masked = mask_comments_and_strings(sql_code)
 
                 matches = list(re.finditer(
@@ -375,7 +377,6 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
         except Exception as e:
 
             st.error("검사 중 문제가 발생했어요.")
-
             st.caption(f"개발자 확인용: {e}")
 
 
@@ -418,11 +419,23 @@ st.markdown("**기억하면 좋은 점**")
 
 st.write(lesson["tip"])
 
-if st.button("이 예제를 입력창에 넣기"):
 
-    st.session_state["example_code"] = lesson["example"]
+# 예제를 입력창에 전달하는 함수
+def load_example(example):
+    st.session_state["sql_input"] = example
 
-    st.rerun()
+
+# 예제 입력 버튼
+st.button(
+    "이 예제를 입력창에 넣기",
+    on_click=load_example,
+    args=(lesson["example"],)
+)
+
+
+# ==========================================
+# 8. 마무리
+# ==========================================
 
 st.divider()
 
