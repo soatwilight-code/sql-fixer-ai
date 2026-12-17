@@ -65,7 +65,33 @@ def find_keyword_typos(sql):
 
 
 # ==========================================
-# 3. SQL 개념 설명 자료
+# 3. SQL 입력값 확인
+# ==========================================
+
+def is_sql_input(sql):
+    masked = mask_comments_and_strings(sql)
+
+    sql_keywords = [
+        r"\bSELECT\b",
+        r"\bINSERT\b",
+        r"\bUPDATE\b",
+        r"\bDELETE\b",
+        r"\bCREATE\b",
+        r"\bALTER\b",
+        r"\bDROP\b",
+        r"\bEXEC\b",
+        r"\bDECLARE\b",
+        r"\bWITH\b"
+    ]
+
+    return any(
+        re.search(keyword, masked, re.IGNORECASE)
+        for keyword in sql_keywords
+    )
+
+
+# ==========================================
+# 4. SQL 개념 설명 자료
 # ==========================================
 
 LESSONS = {
@@ -178,7 +204,7 @@ LESSONS = {
 
 
 # ==========================================
-# 4. SQL 입력창
+# 5. SQL 입력창
 # ==========================================
 
 if "sql_input" not in st.session_state:
@@ -197,15 +223,33 @@ st.caption("SQL Server 2019의 T-SQL 문법을 기준으로 검사합니다.")
 
 
 # ==========================================
-# 5. 오류 검사
+# 6. 오류 검사
 # ==========================================
 
 if st.button("🔍 오류 검사하기", use_container_width=True):
 
     if not sql_code.strip():
+
         st.warning("먼저 SQL 코드를 입력해 주세요.")
 
+    elif not is_sql_input(sql_code):
+
+        st.error("SQL 문장을 확인할 수 없어요.")
+
+        st.info(
+            "입력한 내용에서 SQL 명령어를 찾지 못했어요. "
+            "SQL 문장을 입력해 주세요."
+        )
+
+        st.markdown("**입력 예시**")
+
+        st.code(
+            "SELECT * FROM student;",
+            language="sql"
+        )
+
     else:
+
         try:
             typos = find_keyword_typos(sql_code)
 
@@ -309,7 +353,7 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
                 )
 
             # ==================================
-            # 6. 입력한 SQL의 개념 학습
+            # 7. 입력한 SQL의 개념 학습
             # ==================================
 
             st.divider()
@@ -365,6 +409,7 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
                         st.info("💡 " + lesson["tip"])
 
             else:
+
                 st.write(
                     "아직 설명할 수 있는 SQL 명령어를 찾지 못했어요."
                 )
@@ -381,7 +426,7 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
 
 
 # ==========================================
-# 7. 화면 아래 SQL 예제 학습실
+# 8. 화면 아래 SQL 예제 학습실
 # ==========================================
 
 st.divider()
@@ -420,12 +465,14 @@ st.markdown("**기억하면 좋은 점**")
 st.write(lesson["tip"])
 
 
+# ==========================================
 # 예제를 입력창에 전달하는 함수
+# ==========================================
+
 def load_example(example):
     st.session_state["sql_input"] = example
 
 
-# 예제 입력 버튼
 st.button(
     "이 예제를 입력창에 넣기",
     on_click=load_example,
@@ -434,7 +481,7 @@ st.button(
 
 
 # ==========================================
-# 8. 마무리
+# 9. 마무리
 # ==========================================
 
 st.divider()
