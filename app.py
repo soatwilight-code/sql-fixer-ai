@@ -38,11 +38,20 @@ if st.button("🔍 오류 검사하기"):
             else:
                 st.warning(f"검사 결과: {len(results)}개의 항목을 발견했어요.")
 
-                for error in results:
-                    st.write("---")
-                    st.write(f"📍 위치: {error['line_no']}행 {error['line_pos']}열")
-                    st.write(f"🔎 코드: {error['code']}")
-                    st.write(f"💡 설명: {error['description']}")
+               
+for error in results:
+    st.write("---")
+
+    line_no = error.get("start_line_no", error.get("line_no", "?"))
+    line_pos = error.get("start_line_pos", error.get("line_pos", "?"))
+
+    code = error.get("code", "알 수 없음")
+    description = error.get("description", "상세 설명이 없습니다.")
+
+    st.write(f"📍 위치: {line_no}행 {line_pos}열")
+    st.write(f"🔎 오류 코드: {code}")
+    st.write(f"💡 설명: {description}")
+
 
         except Exception as e:
             st.error(f"검사 중 문제가 발생했어요: {e}")
