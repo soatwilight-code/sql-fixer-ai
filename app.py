@@ -99,98 +99,84 @@ LESSONS = {
         "example": "SELECT name, age FROM student;",
         "tip": "*를 사용하면 모든 컬럼을 조회할 수 있어요."
     },
-
     "FROM": {
         "description": "데이터를 가져올 테이블을 지정하는 명령어",
         "syntax": "SELECT 컬럼명 FROM 테이블명;",
         "example": "SELECT * FROM student;",
         "tip": "FROM 뒤에 데이터를 가져올 테이블명을 작성해요."
     },
-
     "WHERE": {
         "description": "특정 조건에 맞는 데이터만 조회하는 명령어",
         "syntax": "SELECT * FROM student WHERE age >= 20;",
         "example": "SELECT * FROM student WHERE age >= 20;",
         "tip": "조건에 맞는 데이터만 조회할 때 사용해요."
     },
-
     "GROUP BY": {
         "description": "같은 값을 가진 데이터끼리 그룹으로 묶는 명령어",
         "syntax": "SELECT department FROM student GROUP BY department;",
         "example": "SELECT department, COUNT(*) FROM student GROUP BY department;",
         "tip": "COUNT, SUM, AVG 등의 집계 함수와 자주 사용해요."
     },
-
     "ORDER BY": {
         "description": "조회 결과를 특정 기준으로 정렬하는 명령어",
         "syntax": "SELECT * FROM student ORDER BY age DESC;",
         "example": "SELECT * FROM student ORDER BY age ASC;",
         "tip": "ASC는 오름차순, DESC는 내림차순이에요."
     },
-
     "JOIN": {
         "description": "두 개 이상의 테이블을 연결하는 명령어",
         "syntax": "SELECT * FROM A INNER JOIN B ON A.id = B.id;",
         "example": "SELECT * FROM student INNER JOIN department ON student.dept_id = department.id;",
         "tip": "공통된 컬럼을 기준으로 테이블을 연결해요."
     },
-
     "INSERT": {
         "description": "테이블에 새로운 데이터를 추가하는 명령어",
         "syntax": "INSERT INTO student (name, age) VALUES ('Kim', 20);",
         "example": "INSERT INTO student (name, age) VALUES ('Kim', 20);",
         "tip": "VALUES 뒤에 삽입할 값을 작성해요."
     },
-
     "UPDATE": {
         "description": "기존 테이블의 데이터를 수정하는 명령어",
         "syntax": "UPDATE student SET age = 21 WHERE id = 1;",
         "example": "UPDATE student SET age = 21 WHERE id = 1;",
         "tip": "WHERE를 생략하면 모든 행이 수정될 수 있어요."
     },
-
     "DELETE": {
         "description": "테이블의 데이터를 삭제하는 명령어",
         "syntax": "DELETE FROM student WHERE id = 1;",
         "example": "DELETE FROM student WHERE id = 1;",
         "tip": "WHERE를 생략하면 모든 행이 삭제될 수 있어요."
     },
-
     "PIVOT": {
         "description": "행 데이터를 열 형태로 변환하는 연산자",
         "syntax": "SELECT * FROM table_name PIVOT (...);",
         "example": "SELECT * FROM sales PIVOT (SUM(amount) FOR year IN ([2024], [2025])) AS p;",
         "tip": "SQL Server에서 행과 열의 형태를 바꿀 때 사용해요."
     },
-
     "UNPIVOT": {
         "description": "열 데이터를 행 형태로 변환하는 연산자",
         "syntax": "SELECT * FROM table_name UNPIVOT (...);",
         "example": "SELECT * FROM sales UNPIVOT (amount FOR year IN ([2024], [2025])) AS u;",
         "tip": "PIVOT과 반대되는 개념이에요."
     },
-
     "PARTITION BY": {
         "description": "윈도우 함수에서 데이터를 그룹별로 나누는 구문",
         "syntax": "OVER (PARTITION BY department)",
         "example": "SELECT name, RANK() OVER (PARTITION BY department ORDER BY score DESC) FROM student;",
         "tip": "GROUP BY와 달리 행을 합치지 않아요."
     },
-
     "ROW_NUMBER": {
         "description": "각 행에 순번을 부여하는 윈도우 함수",
         "syntax": "ROW_NUMBER() OVER (ORDER BY age)",
         "example": "SELECT ROW_NUMBER() OVER (ORDER BY age) FROM student;",
         "tip": "각 행에 서로 다른 순번을 부여해요."
     },
-
     "RANK": {
         "description": "순위를 부여하는 윈도우 함수",
         "syntax": "RANK() OVER (ORDER BY score DESC)",
         "example": "SELECT RANK() OVER (ORDER BY score DESC) FROM student;",
         "tip": "동점자가 있으면 다음 순위를 건너뛰어요."
     },
-
     "DENSE_RANK": {
         "description": "중간 순위를 건너뛰지 않고 순위를 부여하는 함수",
         "syntax": "DENSE_RANK() OVER (ORDER BY score DESC)",
@@ -201,7 +187,7 @@ LESSONS = {
 
 
 # ==========================================
-# 4. SQL 예제
+# 4. SQL 예제 데이터
 # ==========================================
 
 SQL_EXAMPLES = {
@@ -241,7 +227,29 @@ WHERE id = 1;
 
 
 # ==========================================
-# 5. 문자열 및 주석 마스킹
+# 5. 세션 상태 초기화
+# ==========================================
+
+if "sql_input" not in st.session_state:
+    st.session_state["sql_input"] = ""
+
+
+# ==========================================
+# 6. 예제 불러오기 콜백
+# ==========================================
+
+def load_example():
+
+    selected = st.session_state.get(
+        "selected_example",
+        "기본 SELECT"
+    )
+
+    st.session_state["sql_input"] = SQL_EXAMPLES[selected]
+
+
+# ==========================================
+# 7. 문자열 및 주석 마스킹
 # ==========================================
 
 def mask_comments_and_strings(sql):
@@ -261,7 +269,7 @@ def mask_comments_and_strings(sql):
 
 
 # ==========================================
-# 6. FROM 뒤 테이블명 및 별칭 검사
+# 8. FROM 뒤 테이블명 및 별칭 검사
 # ==========================================
 
 def check_from_table(after_from):
@@ -286,10 +294,9 @@ def check_from_table(after_from):
 
     rest = after_from[table_match.end():].strip()
 
-    if not rest:
+    if not rest or rest == ";":
         return None
 
-    # 테이블명 뒤에 바로 올 수 있는 SQL 구문
     clause_pattern = re.compile(
         r"^(?:WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
         r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
@@ -301,7 +308,6 @@ def check_from_table(after_from):
     if clause_pattern.match(rest):
         return None
 
-    # AS 유무와 관계없이 별칭 허용
     alias_pattern = re.compile(
         r"^(?:AS\s+)?"
         r"(?:\[[^\]]+\]|[A-Za-z가-힣_][A-Za-z가-힣0-9_$#]*)",
@@ -318,11 +324,9 @@ def check_from_table(after_from):
 
     remainder = rest[alias_match.end():].strip()
 
-    # 별칭 뒤에 문장이 끝나는 경우
     if not remainder or remainder == ";":
         return None
 
-    # 별칭 뒤에 WHERE, JOIN 등의 구문이 오는 경우
     valid_after_alias = re.match(
         r"^(?:WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
         r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
@@ -341,13 +345,12 @@ def check_from_table(after_from):
 
 
 # ==========================================
-# 7. SELECT의 FROM 오타 검사
+# 9. SELECT의 FROM 오타 검사
 # ==========================================
 
 def find_keyword_typos(sql):
 
     masked = mask_comments_and_strings(sql)
-
     results = []
 
     statements = re.finditer(
@@ -377,7 +380,6 @@ def find_keyword_typos(sql):
             statement_match.start() + select_match.end()
         )
 
-        # FROM 키워드가 있는 경우
         from_match = re.search(
             r"\bFROM\b",
             after_select,
@@ -400,7 +402,6 @@ def find_keyword_typos(sql):
 
             continue
 
-        # DISTINCT 처리
         leading = re.match(
             r"\s*(?:DISTINCT\s+)?",
             after_select,
@@ -413,7 +414,6 @@ def find_keyword_typos(sql):
             base_position + leading.end()
         )
 
-        # SELECT * 다음 FROM 오타 검사
         star_pattern = re.match(
             r"\s*\*\s+(" + identifier + r")\s+(" + identifier + r")",
             content
@@ -429,7 +429,6 @@ def find_keyword_typos(sql):
 
             continue
 
-        # SELECT name, age 다음 FROM 오타 검사
         columns_pattern = re.match(
             r"\s*((?:" + identifier +
             r"\s*,\s*)+" + identifier +
@@ -450,7 +449,7 @@ def find_keyword_typos(sql):
 
 
 # ==========================================
-# 8. FROM 오타 자동 수정
+# 10. FROM 오타 자동 수정
 # ==========================================
 
 def apply_keyword_corrections(sql, findings):
@@ -481,23 +480,16 @@ def apply_keyword_corrections(sql, findings):
 
 
 # ==========================================
-# 9. SQL 입력 여부 검사
+# 11. SQL 입력 여부 검사
 # ==========================================
 
 def is_sql_input(sql):
 
     sql_keywords = [
-        "SELECT",
-        "INSERT",
-        "UPDATE",
-        "DELETE",
-        "CREATE",
-        "ALTER",
-        "DROP",
-        "WITH",
-        "EXEC",
-        "DECLARE",
-        "MERGE"
+        "SELECT", "INSERT", "UPDATE",
+        "DELETE", "CREATE", "ALTER",
+        "DROP", "WITH", "EXEC",
+        "DECLARE", "MERGE"
     ]
 
     upper_sql = sql.upper()
@@ -512,7 +504,7 @@ def is_sql_input(sql):
 
 
 # ==========================================
-# 10. SQL 문법 검사
+# 12. SQL 문법 검사
 # ==========================================
 
 def check_sql(sql):
@@ -541,7 +533,7 @@ def check_sql(sql):
 
 
 # ==========================================
-# 11. 상단 헤더
+# 13. 상단 헤더
 # ==========================================
 
 st.markdown(
@@ -558,7 +550,7 @@ st.divider()
 
 
 # ==========================================
-# 12. SQL 입력 영역
+# 14. SQL 입력 영역
 # ==========================================
 
 st.markdown(
@@ -570,9 +562,6 @@ st.write(
     "작성한 SQL 코드를 입력하면 문법 오류를 확인할 수 있어요."
 )
 
-if "sql_input" not in st.session_state:
-    st.session_state["sql_input"] = ""
-
 sql_code = st.text_area(
     "SQL 코드 입력",
     key="sql_input",
@@ -583,26 +572,29 @@ sql_code = st.text_area(
 col1, col2 = st.columns(2)
 
 with col1:
+
     check_button = st.button(
         "🔍 SQL 오류 검사",
-        use_container_width=True
+        use_container_width=True,
+        key="check_sql_button"
     )
 
 with col2:
+
     clear_button = st.button(
         "초기화",
-        use_container_width=True
+        use_container_width=True,
+        key="clear_sql_button"
     )
 
 
 if clear_button:
-
     st.session_state["sql_input"] = ""
     st.rerun()
 
 
 # ==========================================
-# 13. 검사 결과
+# 15. 검사 결과
 # ==========================================
 
 if check_button:
@@ -700,7 +692,7 @@ if check_button:
 
 
 # ==========================================
-# 14. SQL 학습 영역
+# 16. SQL 학습 영역
 # ==========================================
 
 st.divider()
@@ -716,7 +708,8 @@ st.write(
 
 selected_lesson = st.selectbox(
     "학습할 SQL 명령어",
-    list(LESSONS.keys())
+    list(LESSONS.keys()),
+    key="selected_lesson"
 )
 
 lesson = LESSONS[selected_lesson]
@@ -740,7 +733,7 @@ st.markdown(
 
 
 # ==========================================
-# 15. SQL 예제 연습
+# 17. SQL 예제 연습
 # ==========================================
 
 st.divider()
@@ -750,25 +743,26 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-selected_example = st.selectbox(
-    "예제 선택",
-    list(SQL_EXAMPLES.keys())
+st.write(
+    "예제를 선택하고 버튼을 누르면 SQL 입력창에 코드가 자동으로 입력돼요."
 )
 
-if st.button(
+selected_example = st.selectbox(
+    "SQL 예제 선택",
+    list(SQL_EXAMPLES.keys()),
+    key="selected_example"
+)
+
+st.button(
     "예제 코드 불러오기",
-    use_container_width=True
-):
-
-    st.session_state["sql_input"] = (
-        SQL_EXAMPLES[selected_example]
-    )
-
-    st.rerun()
+    use_container_width=True,
+    key="load_example_button",
+    on_click=load_example
+)
 
 
 # ==========================================
-# 16. 하단
+# 18. 하단
 # ==========================================
 
 st.divider()
