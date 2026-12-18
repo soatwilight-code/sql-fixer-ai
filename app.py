@@ -9,7 +9,7 @@ import sqlfluff
 # ==========================================
 
 st.set_page_config(
-    page_title="QQQ | SQL FIXER AI",
+    page_title="QQQ | SQL FIXER",
     page_icon="🐣",
     layout="wide"
 )
@@ -249,7 +249,16 @@ def load_example():
 
 
 # ==========================================
-# 7. 문자열 및 주석 마스킹
+# 7. SQL 입력창 초기화 콜백
+# ==========================================
+
+def clear_sql():
+
+    st.session_state["sql_input"] = ""
+
+
+# ==========================================
+# 8. 문자열 및 주석 마스킹
 # ==========================================
 
 def mask_comments_and_strings(sql):
@@ -269,7 +278,7 @@ def mask_comments_and_strings(sql):
 
 
 # ==========================================
-# 8. FROM 뒤 테이블명 및 별칭 검사
+# 9. FROM 뒤 테이블명 및 별칭 검사
 # ==========================================
 
 def check_from_table(after_from):
@@ -345,7 +354,7 @@ def check_from_table(after_from):
 
 
 # ==========================================
-# 9. SELECT의 FROM 오타 검사
+# 10. SELECT의 FROM 오타 검사
 # ==========================================
 
 def find_keyword_typos(sql):
@@ -449,7 +458,7 @@ def find_keyword_typos(sql):
 
 
 # ==========================================
-# 10. FROM 오타 자동 수정
+# 11. FROM 오타 자동 수정
 # ==========================================
 
 def apply_keyword_corrections(sql, findings):
@@ -480,7 +489,7 @@ def apply_keyword_corrections(sql, findings):
 
 
 # ==========================================
-# 11. SQL 입력 여부 검사
+# 12. SQL 입력 여부 검사
 # ==========================================
 
 def is_sql_input(sql):
@@ -504,7 +513,7 @@ def is_sql_input(sql):
 
 
 # ==========================================
-# 12. SQL 문법 검사
+# 13. SQL 문법 검사
 # ==========================================
 
 def check_sql(sql):
@@ -533,7 +542,7 @@ def check_sql(sql):
 
 
 # ==========================================
-# 13. 상단 헤더
+# 14. 상단 헤더
 # ==========================================
 
 st.markdown(
@@ -542,7 +551,7 @@ st.markdown(
 )
 
 st.markdown(
-    '<div class="sub-title">SQL FIXER AI · SQL 문법 검사 및 학습 도우미</div>',
+    '<div class="sub-title">SQL FIXER · SQL 문법 검사 및 학습 도우미</div>',
     unsafe_allow_html=True
 )
 
@@ -550,7 +559,7 @@ st.divider()
 
 
 # ==========================================
-# 14. SQL 입력 영역
+# 15. SQL 입력 영역
 # ==========================================
 
 st.markdown(
@@ -581,21 +590,16 @@ with col1:
 
 with col2:
 
-    clear_button = st.button(
+    st.button(
         "초기화",
         use_container_width=True,
-        key="clear_sql_button"
+        key="clear_sql_button",
+        on_click=clear_sql
     )
 
 
-if clear_button:
-
-    st.session_state["sql_input"] = ""
-    st.rerun()
-
-
 # ==========================================
-# 15. 검사 결과
+# 16. 검사 결과
 # ==========================================
 
 if check_button:
@@ -693,7 +697,7 @@ if check_button:
 
 
 # ==========================================
-# 16. SQL 학습 영역
+# 17. SQL 학습 영역
 # ==========================================
 
 st.divider()
@@ -734,7 +738,7 @@ st.markdown(
 
 
 # ==========================================
-# 17. SQL 예제 연습
+# 18. SQL 예제 연습
 # ==========================================
 
 st.divider()
@@ -772,7 +776,7 @@ st.button(
 
 
 # ==========================================
-# 18. 하단
+# 19. 하단
 # ==========================================
 
 st.divider()
@@ -780,7 +784,7 @@ st.divider()
 st.markdown(
     """
     <div style="text-align:center; padding:20px; color:#64748B;">
-        <b style="color:#172B4D;">QQQ · SQL FIXER AI</b>
+        <b style="color:#172B4D;">QQQ · Query Quest Qube</b>
         <p>SQL을 처음 배우는 사람들을 위한 문법 검사 및 학습 도우미</p>
     </div>
     """,
