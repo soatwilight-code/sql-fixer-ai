@@ -1,6 +1,5 @@
 
 import re
-import difflib
 import streamlit as st
 import sqlfluff
 
@@ -24,10 +23,11 @@ st.divider()
 
 
 # ==========================================
-# 2. SQL 키워드 오타 검사
+# 2. SQL 문자열 및 주석 마스킹
 # ==========================================
 
 def mask_comments_and_strings(sql):
+
     pattern = re.compile(
         r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|\[[^\]]*\]|--[^\n]*|/\*[\s\S]*?\*/"
     )
@@ -38,78 +38,183 @@ def mask_comments_and_strings(sql):
     )
 
 
+# ==========================================
+# 3. FROM 문법 검사
+# ==========================================
+
 def find_keyword_typos(sql):
+
     masked = mask_comments_and_strings(sql)
     results = []
 
-    known_typos = {
-        "FORM": "FROM",
-        "FOM": "FROM",
-        "FOOM": "FROM",
-        "FRM": "FROM",
-        "FRO": "FROM",
-        "FRON": "FROM",
-    }
-
-    pattern = re.compile(
-        r"\bSELECT\b\s+\*\s+([A-Za-z_][A-Za-z0-9_]*)\s+(?=(?:\[|#|[A-Za-z_]))",
-        re.IGNORECASE
+    # 세미콜론 기준으로 SQL 문장 분리
+    statement_pattern = re.compile(
+        r"[^;]+;?|(?<=;)",
+        re.DOTALL
     )
 
-    for match in pattern.finditer(masked):
-        wrong = match.group(1)
-        normalized = wrong.upper()
+    for statement_match in statement_pattern.finditer(masked):
 
-        if normalized == "FROM":
+        statement = statement_match.group()
+
+        select_match = re.search(
+            r"\bSELECT\b",
+            statement,
+            re.IGNORECASE
+        )
+
+        if not select_match:
             continue
 
-        correct = known_typos.get(normalized)
+        after_select = statement[select_match.end():]
 
-        if correct is None:
-            ratio = difflib.SequenceMatcher(
-                None, normalized, "FROM"
-            ).ratio()
+        base_position = (
+            statement_match.start() + select_match.end()
+        )
 
-            if ratio >= 0.50 and len(normalized) <= 6:
-                correct = "FROM"
+        # FROM 존재 여부 확인
+        from_match = re.search(
+            r"\bFROM\b",
+            after_select,
+            re.IGNORECASE
+        )
 
-        if correct:
-            pos = match.start(1)
+        # FROM이 존재하는 경우
+        if from_match:
+
+            after_from = after_select[from_match.end():]
+
+            table_match = re.match(
+                r"\s*(?:\[[^\]]+\]|#[A-Za-z_]\w*|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)",
+                after_from
+            )
+
+            # FROM 뒤에 테이블 이름이 없는 경우
+            if not table_match:
+
+                pos = base_position + from_match.end()
+
+                results.append({
+                    "wrong": "테이블 이름 누락",
+                    "correct": "테이블 이름",
+                    "line": sql.count("\n", 0, pos) + 1,
+                    "column": pos - sql.rfind("\n", 0, pos),
+                    "start": pos,
+                    "end": pos,
+                    "kind": "missing_table",
+                })
+
+            continue
+
+        # DISTINCT가 있다면 건너뛰기
+        leading = re.match(
+            r"\s*(?:DISTINCT\s+)?",
+            after_select,
+            re.IGNORECASE
+        )
+
+        content = after_select[leading.end():]
+
+        content_position = (
+            base_position + leading.end()
+        )
+
+        # FROM이 없는 경우 검사할 패턴
+        candidates = [
+
+            # SELECT * dfsdf student
+            re.compile(
+                r"^\s*\*\s+([A-Za-z_][A-Za-z0-9_]*)\s+"
+                r"([A-Za-z_][A-Za-z0-9_]*)"
+            ),
+
+            # SELECT name, age dfsdf student
+            re.compile(
+                r"^\s*((?:[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?"
+                r"\s*,\s*)+[A-Za-z_][A-Za-z0-9_]*)\s+"
+                r"([A-Za-z_][A-Za-z0-9_]*)\s+"
+                r"([A-Za-z_][A-Za-z0-9_]*)"
+            ),
+
+            # SELECT name dfsdf student
+            re.compile(
+                r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s+"
+                r"([A-Za-z_][A-Za-z0-9_]*)\s+"
+                r"([A-Za-z_][A-Za-z0-9_]*)"
+            ),
+        ]
+
+        found = None
+
+        for index, pattern in enumerate(candidates):
+
+            found = pattern.search(content)
+
+            if found:
+
+                if index == 0:
+                    wrong_group = 1
+
+                elif index == 1:
+                    wrong_group = 2
+
+                else:
+                    wrong_group = 2
+
+                break
+
+        if found:
+
+            wrong = found.group(wrong_group)
+
+            local_pos = found.start(wrong_group)
+
+            pos = content_position + local_pos
 
             results.append({
                 "wrong": wrong,
-                "correct": correct,
+                "correct": "FROM",
                 "line": sql.count("\n", 0, pos) + 1,
                 "column": pos - sql.rfind("\n", 0, pos),
                 "start": pos,
                 "end": pos + len(wrong),
+                "kind": "wrong_from",
             })
 
     return results
 
 
-def apply_keyword_corrections(sql, typos):
+# ==========================================
+# 4. 수정 제안 코드 생성
+# ==========================================
+
+def apply_keyword_corrections(sql, findings):
+
     corrected = sql
 
-    for typo in sorted(
-        typos,
+    for finding in sorted(
+        findings,
         key=lambda item: item["start"],
         reverse=True
     ):
-        corrected = (
-            corrected[:typo["start"]]
-            + typo["correct"]
-            + corrected[typo["end"]:]
-        )
+
+        if finding["kind"] == "wrong_from":
+
+            corrected = (
+                corrected[:finding["start"]]
+                + "FROM"
+                + corrected[finding["end"]:]
+            )
 
     return corrected
 
 
 # ==========================================
-# 3. SQL 입력값 확인
+# 5. SQL 입력값 확인
 # ==========================================
 
 def is_sql_input(sql):
+
     masked = mask_comments_and_strings(sql)
 
     sql_keywords = [
@@ -132,10 +237,11 @@ def is_sql_input(sql):
 
 
 # ==========================================
-# 4. SQL 개념 설명 자료
+# 6. SQL 개념 설명 자료
 # ==========================================
 
 LESSONS = {
+
     "SELECT": {
         "title": "SELECT - 데이터를 조회하는 명령어",
         "description": "SELECT는 테이블에서 어떤 열의 데이터를 가져올지 선택하는 명령어예요.",
@@ -259,7 +365,7 @@ LESSONS = {
 
 
 # ==========================================
-# 5. SQL 입력창
+# 7. SQL 입력창
 # ==========================================
 
 if "sql_input" not in st.session_state:
@@ -274,11 +380,13 @@ sql_code = st.text_area(
     key="sql_input"
 )
 
-st.caption("SQL Server 2019의 T-SQL 문법을 기준으로 검사합니다.")
+st.caption(
+    "SQL Server 2019의 T-SQL 문법을 기준으로 검사합니다."
+)
 
 
 # ==========================================
-# 6. 오류 검사
+# 8. 오류 검사
 # ==========================================
 
 if st.button("🔍 오류 검사하기", use_container_width=True):
@@ -306,7 +414,8 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
     else:
 
         try:
-            typos = find_keyword_typos(sql_code)
+
+            findings = find_keyword_typos(sql_code)
 
             lint_results = sqlfluff.lint(
                 sql_code,
@@ -321,64 +430,78 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
             st.divider()
             st.subheader("📋 검사 결과")
 
-            if typos:
+            if findings:
 
                 st.error(
-                    f"SQL 키워드 오타 {len(typos)}개를 발견했어요."
+                    f"SQL 문장 구조 오류 {len(findings)}개를 발견했어요."
                 )
 
                 corrected_sql = apply_keyword_corrections(
                     sql_code,
-                    typos
+                    findings
                 )
 
-                for typo in typos:
+                for finding in findings:
 
-                    st.markdown(
-                        f"### ❌ {typo['wrong']}이(가) 잘못 입력됐어요."
-                    )
+                    if finding["kind"] == "wrong_from":
 
-                    st.write(
-                        f"📍 {typo['line']}행 {typo['column']}열"
-                    )
+                        st.markdown(
+                            f"### ❌ {finding['wrong']} 대신 FROM이 필요해요."
+                        )
 
-                    st.markdown("**왜 오류일까요?**")
+                        st.write(
+                            f"📍 {finding['line']}행 "
+                            f"{finding['column']}열"
+                        )
 
-                    st.info(
-                        f"FROM은 데이터를 가져올 테이블을 알려주는 SQL 명령어예요. "
-                        f"하지만 {typo['wrong']}은(는) 이 위치에서 사용할 수 있는 "
-                        "올바른 SQL 키워드가 아니에요."
-                    )
+                        st.info(
+                            "SELECT 뒤에서 조회할 열을 작성한 다음에는 "
+                            "데이터를 가져올 테이블을 지정하는 FROM이 필요해요."
+                        )
 
-                    st.markdown("**어떻게 고치면 될까요?**")
+                        st.markdown("**수정 예시**")
+
+                        st.code(
+                            "SELECT * FROM student;\n"
+                            "SELECT name, age FROM student;",
+                            language="sql"
+                        )
+
+                    elif finding["kind"] == "missing_table":
+
+                        st.markdown(
+                            "### ❌ FROM 뒤에 테이블 이름이 필요해요."
+                        )
+
+                        st.write(
+                            f"📍 {finding['line']}행 "
+                            f"{finding['column']}열"
+                        )
+
+                        st.info(
+                            "FROM 뒤에는 데이터를 가져올 테이블 이름을 "
+                            "작성해야 해요. 예: FROM student"
+                        )
+
+                if corrected_sql != sql_code:
+
+                    st.markdown("### ✏️ 수정 제안")
 
                     st.code(
-                        f"올바른 키워드: {typo['correct']}",
+                        corrected_sql,
                         language="sql"
                     )
 
-                    st.markdown("**쉽게 이해하기**")
-
-                    st.write(
-                        "SELECT는 데이터를 가져오라는 뜻이고, "
-                        "FROM은 어느 테이블에서 가져올지 알려주는 뜻이에요."
+                    st.caption(
+                        "FROM 위치를 자동으로 제안한 코드예요. "
+                        "테이블 이름과 조회 열은 직접 확인해 주세요."
                     )
-
-                st.markdown("### ✏️ 수정 제안")
-
-                st.code(
-                    corrected_sql,
-                    language="sql"
-                )
-
-                st.caption(
-                    "수정 제안이며 입력한 원본 코드는 변경되지 않아요."
-                )
 
             elif parse_errors:
 
                 st.error(
-                    f"SQL 문장 구조 오류를 {len(parse_errors)}개 발견했어요."
+                    f"SQL 문장 구조 오류를 "
+                    f"{len(parse_errors)}개 발견했어요."
                 )
 
                 st.markdown("### 💡 쉽게 설명하면")
@@ -407,7 +530,7 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
                 )
 
             # ==================================
-            # 7. 입력한 SQL의 개념 학습
+            # 9. 입력한 SQL의 개념 학습
             # ==================================
 
             st.divider()
@@ -442,6 +565,7 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
                     masked_sql,
                     re.IGNORECASE
                 ):
+
                     found_lessons.append(name)
 
             if found_lessons:
@@ -463,9 +587,13 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
 
                         st.markdown("**예제를 해석하면?**")
 
-                        st.write(lesson["example_explain"])
+                        st.write(
+                            lesson["example_explain"]
+                        )
 
-                        st.info("💡 " + lesson["tip"])
+                        st.info(
+                            "💡 " + lesson["tip"]
+                        )
 
             else:
 
@@ -481,11 +609,14 @@ if st.button("🔍 오류 검사하기", use_container_width=True):
         except Exception as e:
 
             st.error("검사 중 문제가 발생했어요.")
-            st.caption(f"개발자 확인용: {e}")
+
+            st.caption(
+                f"개발자 확인용: {e}"
+            )
 
 
 # ==========================================
-# 8. SQL 예제 학습실
+# 10. SQL 예제 학습실
 # ==========================================
 
 st.divider()
@@ -520,18 +651,23 @@ st.code(
 
 st.markdown("**💡 예제 해설**")
 
-st.info(lesson["example_explain"])
+st.info(
+    lesson["example_explain"]
+)
 
 st.markdown("**기억하면 좋은 점**")
 
-st.write(lesson["tip"])
+st.write(
+    lesson["tip"]
+)
 
 
 # ==========================================
-# 9. 예제를 입력창에 전달하는 함수
+# 11. 예제를 입력창에 전달하는 함수
 # ==========================================
 
 def load_example(example):
+
     st.session_state["sql_input"] = example
 
 
@@ -543,7 +679,7 @@ st.button(
 
 
 # ==========================================
-# 10. 마무리
+# 12. 마무리
 # ==========================================
 
 st.divider()
