@@ -589,6 +589,7 @@ with col2:
 
 
 if clear_button:
+
     st.session_state["sql_input"] = ""
     st.rerun()
 
@@ -744,7 +745,7 @@ st.markdown(
 )
 
 st.write(
-    "예제를 선택하고 버튼을 누르면 SQL 입력창에 코드가 자동으로 입력돼요."
+    "예제를 선택하면 SQL 코드와 내용을 미리 확인할 수 있어요."
 )
 
 selected_example = st.selectbox(
@@ -753,6 +754,15 @@ selected_example = st.selectbox(
     key="selected_example"
 )
 
+# 선택한 예제 코드 미리보기
+st.markdown("### 선택한 SQL 예제")
+
+st.code(
+    SQL_EXAMPLES[selected_example],
+    language="sql"
+)
+
+# 선택한 예제를 입력창으로 불러오기
 st.button(
     "예제 코드 불러오기",
     use_container_width=True,
