@@ -271,7 +271,6 @@ def check_from_table(after_from):
         r"[A-Za-z가-힣_][A-Za-z가-힣0-9_$#]*)"
     )
 
-    # 테이블명 또는 스키마.테이블명
     table_pattern = re.compile(
         r"\s*(" + identifier +
         r"(?:\s*\.\s*" + identifier + r")*)"
@@ -290,12 +289,12 @@ def check_from_table(after_from):
     if not rest:
         return None
 
-    # 별칭 없이 이어질 수 있는 SQL 구문
+    # 테이블명 뒤에 바로 올 수 있는 SQL 구문
     clause_pattern = re.compile(
-        r"^(WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
+        r"^(?:WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
         r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
-        r"INTERSECT|OPTION|PIVOT|UNPIVOT|"
-        r"ON|FOR|;)\b?",
+        r"INTERSECT|OPTION|PIVOT|UNPIVOT|ON|FOR)\b"
+        r"|^;",
         re.IGNORECASE
     )
 
@@ -311,29 +310,34 @@ def check_from_table(after_from):
 
     alias_match = alias_pattern.match(rest)
 
-    if alias_match:
-
-        remainder = rest[alias_match.end():].strip()
-
-        # 별칭 뒤에는 SQL 절 또는 문장 끝이 와야 함
-        if not remainder:
-            return None
-
-        if re.match(
-            r"^(WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
-            r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
-            r"INTERSECT|OPTION|PIVOT|UNPIVOT|ON)\b",
-            remainder,
-            re.IGNORECASE
-        ):
-            return None
-
+    if not alias_match:
         return {
             "type": "invalid_table_name",
-            "wrong": remainder.split()[0]
+            "wrong": rest.split()[0]
         }
 
-    return None
+    remainder = rest[alias_match.end():].strip()
+
+    # 별칭 뒤에 문장이 끝나는 경우
+    if not remainder or remainder == ";":
+        return None
+
+    # 별칭 뒤에 WHERE, JOIN 등의 구문이 오는 경우
+    valid_after_alias = re.match(
+        r"^(?:WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
+        r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
+        r"INTERSECT|OPTION|PIVOT|UNPIVOT|ON)\b",
+        remainder,
+        re.IGNORECASE
+    )
+
+    if valid_after_alias:
+        return None
+
+    return {
+        "type": "invalid_table_name",
+        "wrong": remainder.split()[0]
+    }
 
 
 # ==========================================
@@ -343,6 +347,7 @@ def check_from_table(after_from):
 def find_keyword_typos(sql):
 
     masked = mask_comments_and_strings(sql)
+
     results = []
 
     statements = re.finditer(
@@ -372,7 +377,7 @@ def find_keyword_typos(sql):
             statement_match.start() + select_match.end()
         )
 
-        # 정상적인 FROM이 있는지 검사
+        # FROM 키워드가 있는 경우
         from_match = re.search(
             r"\bFROM\b",
             after_select,
@@ -408,7 +413,7 @@ def find_keyword_typos(sql):
             base_position + leading.end()
         )
 
-        # SELECT * 다음 잘못된 FROM 키워드
+        # SELECT * 다음 FROM 오타 검사
         star_pattern = re.match(
             r"\s*\*\s+(" + identifier + r")\s+(" + identifier + r")",
             content
@@ -424,7 +429,7 @@ def find_keyword_typos(sql):
 
             continue
 
-        # SELECT name, age 다음 잘못된 FROM 키워드
+        # SELECT name, age 다음 FROM 오타 검사
         columns_pattern = re.match(
             r"\s*((?:" + identifier +
             r"\s*,\s*)+" + identifier +
@@ -482,10 +487,17 @@ def apply_keyword_corrections(sql, findings):
 def is_sql_input(sql):
 
     sql_keywords = [
-        "SELECT", "INSERT", "UPDATE",
-        "DELETE", "CREATE", "ALTER",
-        "DROP", "WITH", "EXEC",
-        "DECLARE", "MERGE"
+        "SELECT",
+        "INSERT",
+        "UPDATE",
+        "DELETE",
+        "CREATE",
+        "ALTER",
+        "DROP",
+        "WITH",
+        "EXEC",
+        "DECLARE",
+        "MERGE"
     ]
 
     upper_sql = sql.upper()
@@ -519,9 +531,11 @@ def check_sql(sql):
             if item.get("code", "").startswith("PRS")
         ]
 
-    except Exception:
+    except Exception as e:
 
-        parse_errors = []
+        parse_errors = [{
+            "description": str(e)
+        }]
 
     return findings, parse_errors
 
@@ -569,14 +583,12 @@ sql_code = st.text_area(
 col1, col2 = st.columns(2)
 
 with col1:
-
     check_button = st.button(
         "🔍 SQL 오류 검사",
         use_container_width=True
     )
 
 with col2:
-
     clear_button = st.button(
         "초기화",
         use_container_width=True
@@ -632,7 +644,7 @@ if check_button:
                         f"""
                         **테이블명 뒤의 추가 입력을 확인해 주세요:** `{finding['wrong']}`
 
-                        테이블 별칭을 사용하려면 별칭 하나만 작성해 주세요.
+                        별칭을 사용할 때는 테이블명 뒤에 별칭 하나를 작성해 주세요.
                         """
                     )
 
@@ -651,12 +663,14 @@ if check_button:
                 findings
             )
 
-            st.markdown("### 수정 예시")
+            if corrected != sql_code:
 
-            st.code(
-                corrected,
-                language="sql"
-            )
+                st.markdown("### 수정 예시")
+
+                st.code(
+                    corrected,
+                    language="sql"
+                )
 
         elif parse_errors:
 
@@ -667,7 +681,10 @@ if check_button:
             for error in parse_errors:
 
                 st.write(
-                    f"- {error.get('description', '문법 오류')}"
+                    "- " + error.get(
+                        "description",
+                        "문법 오류"
+                    )
                 )
 
         else:
