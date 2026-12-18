@@ -1,6 +1,5 @@
 
 import re
-import difflib
 import streamlit as st
 import sqlfluff
 
@@ -15,8 +14,9 @@ st.set_page_config(
     layout="wide"
 )
 
+
 # ==========================================
-# 2. 디자인 CSS
+# 2. CSS 디자인
 # ==========================================
 
 st.markdown("""
@@ -84,7 +84,6 @@ div[data-testid="stTextArea"] textarea {
     border: 1px solid #CBD5E1;
     font-family: Consolas, monospace;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -98,102 +97,88 @@ LESSONS = {
         "description": "테이블에서 조회하고 싶은 데이터를 선택하는 명령어",
         "syntax": "SELECT 컬럼명 FROM 테이블명;",
         "example": "SELECT name, age FROM student;",
-        "tip": "* 를 사용하면 모든 컬럼을 조회할 수 있어요."
+        "tip": "*를 사용하면 모든 컬럼을 조회할 수 있어요."
     },
-
     "FROM": {
         "description": "데이터를 가져올 테이블을 지정하는 명령어",
         "syntax": "SELECT 컬럼명 FROM 테이블명;",
         "example": "SELECT * FROM student;",
-        "tip": "SELECT 뒤에 조회할 컬럼을 작성하고 FROM 뒤에 테이블을 작성해요."
+        "tip": "FROM 뒤에 데이터를 가져올 테이블명을 작성해요."
     },
-
     "WHERE": {
         "description": "특정 조건에 맞는 데이터만 조회하는 명령어",
         "syntax": "SELECT * FROM student WHERE age >= 20;",
         "example": "SELECT * FROM student WHERE age >= 20;",
-        "tip": "조건을 지정할 때 사용해요."
+        "tip": "조건에 맞는 데이터만 조회할 때 사용해요."
     },
-
     "GROUP BY": {
         "description": "같은 값을 가진 데이터끼리 그룹으로 묶는 명령어",
         "syntax": "SELECT department FROM student GROUP BY department;",
         "example": "SELECT department, COUNT(*) FROM student GROUP BY department;",
         "tip": "COUNT, SUM, AVG 등의 집계 함수와 자주 사용해요."
     },
-
     "ORDER BY": {
         "description": "조회 결과를 특정 기준으로 정렬하는 명령어",
         "syntax": "SELECT * FROM student ORDER BY age DESC;",
         "example": "SELECT * FROM student ORDER BY age ASC;",
         "tip": "ASC는 오름차순, DESC는 내림차순이에요."
     },
-
     "JOIN": {
         "description": "두 개 이상의 테이블을 연결하는 명령어",
         "syntax": "SELECT * FROM A INNER JOIN B ON A.id = B.id;",
         "example": "SELECT * FROM student INNER JOIN department ON student.dept_id = department.id;",
         "tip": "공통된 컬럼을 기준으로 테이블을 연결해요."
     },
-
     "INSERT": {
         "description": "테이블에 새로운 데이터를 추가하는 명령어",
         "syntax": "INSERT INTO student (name, age) VALUES ('Kim', 20);",
         "example": "INSERT INTO student (name, age) VALUES ('Kim', 20);",
         "tip": "VALUES 뒤에 삽입할 값을 작성해요."
     },
-
     "UPDATE": {
         "description": "기존 테이블의 데이터를 수정하는 명령어",
         "syntax": "UPDATE student SET age = 21 WHERE id = 1;",
         "example": "UPDATE student SET age = 21 WHERE id = 1;",
         "tip": "WHERE를 생략하면 모든 행이 수정될 수 있어요."
     },
-
     "DELETE": {
         "description": "테이블의 데이터를 삭제하는 명령어",
         "syntax": "DELETE FROM student WHERE id = 1;",
         "example": "DELETE FROM student WHERE id = 1;",
         "tip": "WHERE를 생략하면 모든 행이 삭제될 수 있어요."
     },
-
     "PIVOT": {
         "description": "행 데이터를 열 형태로 변환하는 연산자",
         "syntax": "SELECT * FROM table_name PIVOT (...);",
         "example": "SELECT * FROM sales PIVOT (SUM(amount) FOR year IN ([2024], [2025])) AS p;",
         "tip": "SQL Server에서 행과 열의 형태를 바꿀 때 사용해요."
     },
-
     "UNPIVOT": {
         "description": "열 데이터를 행 형태로 변환하는 연산자",
         "syntax": "SELECT * FROM table_name UNPIVOT (...);",
         "example": "SELECT * FROM sales UNPIVOT (amount FOR year IN ([2024], [2025])) AS u;",
         "tip": "PIVOT과 반대되는 개념이에요."
     },
-
     "PARTITION BY": {
         "description": "윈도우 함수에서 데이터를 그룹별로 나누는 구문",
         "syntax": "OVER (PARTITION BY department)",
         "example": "SELECT name, RANK() OVER (PARTITION BY department ORDER BY score DESC) FROM student;",
         "tip": "GROUP BY와 달리 행을 합치지 않아요."
     },
-
     "ROW_NUMBER": {
         "description": "각 행에 순번을 부여하는 윈도우 함수",
         "syntax": "ROW_NUMBER() OVER (ORDER BY age)",
         "example": "SELECT ROW_NUMBER() OVER (ORDER BY age) FROM student;",
-        "tip": "동일한 값이 있어도 서로 다른 순번을 부여해요."
+        "tip": "각 행에 서로 다른 순번을 부여해요."
     },
-
     "RANK": {
         "description": "순위를 부여하는 윈도우 함수",
         "syntax": "RANK() OVER (ORDER BY score DESC)",
         "example": "SELECT RANK() OVER (ORDER BY score DESC) FROM student;",
         "tip": "동점자가 있으면 다음 순위를 건너뛰어요."
     },
-
     "DENSE_RANK": {
-        "description": "순위를 부여하지만 중간 순위를 건너뛰지 않는 함수",
+        "description": "중간 순위를 건너뛰지 않고 순위를 부여하는 함수",
         "syntax": "DENSE_RANK() OVER (ORDER BY score DESC)",
         "example": "SELECT DENSE_RANK() OVER (ORDER BY score DESC) FROM student;",
         "tip": "RANK와 달리 동점자 다음 순위를 건너뛰지 않아요."
@@ -207,33 +192,25 @@ LESSONS = {
 
 SQL_EXAMPLES = {
     "기본 SELECT": "SELECT * FROM student;",
-
     "컬럼 지정 조회": "SELECT name, age FROM student;",
-
     "조건 검색": "SELECT * FROM student WHERE age >= 20;",
-
     "정렬하기": "SELECT * FROM student ORDER BY age DESC;",
-
     "그룹화": "SELECT department, COUNT(*) FROM student GROUP BY department;",
-
     "테이블 조인": """
 SELECT student.name, department.dept_name
 FROM student
 INNER JOIN department
 ON student.dept_id = department.id;
 """,
-
     "데이터 추가": """
 INSERT INTO student (name, age)
 VALUES ('Kim', 20);
 """,
-
     "데이터 수정": """
 UPDATE student
 SET age = 21
 WHERE id = 1;
 """,
-
     "데이터 삭제": """
 DELETE FROM student
 WHERE id = 1;
@@ -242,7 +219,7 @@ WHERE id = 1;
 
 
 # ==========================================
-# 5. 문자열 및 주석 제외 처리
+# 5. 문자열 및 주석 마스킹
 # ==========================================
 
 def mask_comments_and_strings(sql):
@@ -256,17 +233,114 @@ def mask_comments_and_strings(sql):
     )
 
     return pattern.sub(
-        lambda match: re.sub(
-            r"[^\n]",
-            " ",
-            match.group()
-        ),
+        lambda m: re.sub(r"[^\n]", " ", m.group()),
         sql
     )
 
 
 # ==========================================
-# 6. FROM 오타 검사
+# 6. FROM 뒤 테이블명 검사
+# ==========================================
+
+def check_from_table(after_from):
+
+    # 첫 번째 테이블 이름
+    table_pattern = re.compile(
+        r"""
+        \s*
+        (
+            \[[^\]]+\]
+            |
+            \#[A-Za-z0-9_]+
+            |
+            [A-Za-z가-힣_][A-Za-z가-힣0-9_$]*
+        )
+        """,
+        re.VERBOSE
+    )
+
+    table_match = table_pattern.match(after_from)
+
+    if not table_match:
+        return {
+            "type": "missing_table",
+            "wrong": ""
+        }
+
+    rest = after_from[table_match.end():]
+
+    # 스키마.테이블 형식 허용
+    schema_table = re.match(
+        r"\s*\.\s*(?:\[[^\]]+\]|[A-Za-z가-힣_][\w$]*)",
+        rest
+    )
+
+    if schema_table:
+        rest = rest[schema_table.end():]
+
+    # 두 번째 단어가 있으면 AS 별칭인지 확인
+    rest = rest.lstrip()
+
+    if not rest:
+        return None
+
+    # FROM 뒤에 WHERE, JOIN 등 다른 SQL 구문이 오는 경우
+    clause_keywords = (
+        r"WHERE|INNER|LEFT|RIGHT|FULL|CROSS|JOIN|"
+        r"GROUP|ORDER|HAVING|UNION|EXCEPT|INTERSECT|"
+        r"OPTION|PIVOT|UNPIVOT"
+    )
+
+    clause_match = re.match(
+        r"(" + clause_keywords + r")\b",
+        rest,
+        re.IGNORECASE
+    )
+
+    if clause_match:
+        return None
+
+    # AS 별칭 허용
+    alias_match = re.match(
+        r"AS\s+([A-Za-z가-힣_][A-Za-z가-힣0-9_$]*)",
+        rest,
+        re.IGNORECASE
+    )
+
+    if alias_match:
+        remainder = rest[alias_match.end():].strip()
+
+        # 별칭 뒤에 다른 단어가 또 있으면 오류
+        if remainder and not re.match(
+            r"^(WHERE|INNER|LEFT|RIGHT|FULL|CROSS|JOIN|GROUP|ORDER|HAVING)\b",
+            remainder,
+            re.IGNORECASE
+        ):
+            return {
+                "type": "invalid_table_name",
+                "wrong": remainder.split()[0]
+            }
+
+        return None
+
+    # AS 없이 별칭을 작성한 경우
+    # QQQ에서는 초보자용 규칙으로 허용하지 않음
+    second_word = re.match(
+        r"([A-Za-z가-힣_][A-Za-z가-힣0-9_$]*)",
+        rest
+    )
+
+    if second_word:
+        return {
+            "type": "invalid_table_name",
+            "wrong": second_word.group(1)
+        }
+
+    return None
+
+
+# ==========================================
+# 7. SELECT의 FROM 오타 검사
 # ==========================================
 
 def find_keyword_typos(sql):
@@ -280,7 +354,6 @@ def find_keyword_typos(sql):
         re.DOTALL
     )
 
-    # 한글, 영문, 숫자, 밑줄이 포함된 단어 검사
     identifier = r"[^\W\d]\w*"
 
     for statement_match in statements:
@@ -302,28 +375,25 @@ def find_keyword_typos(sql):
             statement_match.start() + select_match.end()
         )
 
-        # 정상적인 FROM이 존재하는 경우
         from_match = re.search(
             r"\bFROM\b",
             after_select,
             re.IGNORECASE
         )
 
+        # FROM이 정상적으로 존재하는 경우
         if from_match:
 
             after_from = after_select[from_match.end():]
 
-            table_match = re.match(
-                r"\s*(?:\[[^\]]+\]|#[\w]+|[\w]+(?:\.[\w]+)*)",
-                after_from
-            )
+            table_error = check_from_table(after_from)
 
-            if not table_match:
+            if table_error:
 
                 results.append({
-                    "type": "missing_table",
+                    "type": table_error["type"],
                     "position": base_position + from_match.end(),
-                    "wrong": ""
+                    "wrong": table_error["wrong"]
                 })
 
             continue
@@ -341,7 +411,7 @@ def find_keyword_typos(sql):
             base_position + leading.end()
         )
 
-        # SELECT * 잘못된 구문 검사
+        # SELECT * 다음 잘못된 FROM 키워드 검사
         star_pattern = re.match(
             r"\s*\*\s+(" + identifier + r")\s+(" + identifier + r")",
             content
@@ -349,17 +419,15 @@ def find_keyword_typos(sql):
 
         if star_pattern:
 
-            wrong_word = star_pattern.group(1)
-
             results.append({
                 "type": "wrong_from",
                 "position": content_position + star_pattern.start(1),
-                "wrong": wrong_word
+                "wrong": star_pattern.group(1)
             })
 
             continue
 
-        # SELECT 컬럼1, 컬럼2 잘못된 구문 검사
+        # SELECT name, age 다음 잘못된 FROM 키워드 검사
         columns_pattern = re.match(
             r"\s*((?:" + identifier +
             r"\s*,\s*)+" + identifier +
@@ -370,39 +438,19 @@ def find_keyword_typos(sql):
 
         if columns_pattern:
 
-            wrong_word = columns_pattern.group(2)
-
             results.append({
                 "type": "wrong_from",
                 "position": content_position + columns_pattern.start(2),
-                "wrong": wrong_word
+                "wrong": columns_pattern.group(2)
             })
 
             continue
-
-        # SELECT 단일 컬럼 뒤에 잘못된 키워드가 들어간 경우
-        single_column_pattern = re.match(
-            r"\s*(" + identifier +
-            r")\s+(" + identifier +
-            r")\s+(" + identifier + r")",
-            content
-        )
-
-        if single_column_pattern:
-
-            wrong_word = single_column_pattern.group(2)
-
-            results.append({
-                "type": "wrong_from",
-                "position": content_position + single_column_pattern.start(2),
-                "wrong": wrong_word
-            })
 
     return results
 
 
 # ==========================================
-# 7. 오타 자동 수정
+# 8. FROM 오타 자동 수정
 # ==========================================
 
 def apply_keyword_corrections(sql, findings):
@@ -421,9 +469,7 @@ def apply_keyword_corrections(sql, findings):
     ):
 
         start = item["position"]
-        wrong = item["wrong"]
-
-        end = start + len(wrong)
+        end = start + len(item["wrong"])
 
         corrected_sql = (
             corrected_sql[:start]
@@ -435,7 +481,7 @@ def apply_keyword_corrections(sql, findings):
 
 
 # ==========================================
-# 8. SQL 입력 여부 검사
+# 9. SQL 입력 여부 검사
 # ==========================================
 
 def is_sql_input(sql):
@@ -459,7 +505,7 @@ def is_sql_input(sql):
 
 
 # ==========================================
-# 9. SQL 문법 검사
+# 10. SQL 문법 검사
 # ==========================================
 
 def check_sql(sql):
@@ -486,7 +532,7 @@ def check_sql(sql):
 
 
 # ==========================================
-# 10. 상단 헤더
+# 11. 상단 헤더
 # ==========================================
 
 st.markdown(
@@ -503,7 +549,7 @@ st.divider()
 
 
 # ==========================================
-# 11. SQL 검사 영역
+# 12. SQL 입력 영역
 # ==========================================
 
 st.markdown(
@@ -541,13 +587,12 @@ with col2:
 
 
 if clear_button:
-
     st.session_state["sql_input"] = ""
     st.rerun()
 
 
 # ==========================================
-# 12. 검사 결과 출력
+# 13. 검사 결과
 # ==========================================
 
 if check_button:
@@ -577,9 +622,22 @@ if check_button:
 
                     st.markdown(
                         f"""
-                        **잘못 입력한 부분:** `{finding['wrong']}`
+                        **잘못 입력한 키워드:** `{finding['wrong']}`
 
                         **수정 방법:** `{finding['wrong']}` 대신 `FROM`을 입력해 주세요.
+                        """
+                    )
+
+                elif finding["type"] == "invalid_table_name":
+
+                    st.markdown(
+                        f"""
+                        **테이블명 형식 오류:** `{finding['wrong']}`
+
+                        FROM 뒤에는 테이블명을 하나만 작성해 주세요.
+                        별칭을 사용하려면 `AS`를 붙여 주세요.
+
+                        예: `FROM student AS s`
                         """
                     )
 
@@ -624,13 +682,13 @@ if check_button:
             )
 
             st.caption(
-                "이 검사는 SQL 문법의 일부를 확인하는 도구이며, "
+                "이 검사는 일부 SQL 문법을 확인하는 도구이며, "
                 "실제 데이터베이스 실행 결과까지 보장하지는 않아요."
             )
 
 
 # ==========================================
-# 13. SQL 학습 영역
+# 14. SQL 학습 영역
 # ==========================================
 
 st.divider()
@@ -670,7 +728,7 @@ st.markdown(
 
 
 # ==========================================
-# 14. SQL 예제 연습
+# 15. SQL 예제 연습
 # ==========================================
 
 st.divider()
@@ -698,7 +756,7 @@ if st.button(
 
 
 # ==========================================
-# 15. 마무리
+# 16. 하단
 # ==========================================
 
 st.divider()
