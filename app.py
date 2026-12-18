@@ -99,84 +99,98 @@ LESSONS = {
         "example": "SELECT name, age FROM student;",
         "tip": "*를 사용하면 모든 컬럼을 조회할 수 있어요."
     },
+
     "FROM": {
         "description": "데이터를 가져올 테이블을 지정하는 명령어",
         "syntax": "SELECT 컬럼명 FROM 테이블명;",
         "example": "SELECT * FROM student;",
         "tip": "FROM 뒤에 데이터를 가져올 테이블명을 작성해요."
     },
+
     "WHERE": {
         "description": "특정 조건에 맞는 데이터만 조회하는 명령어",
         "syntax": "SELECT * FROM student WHERE age >= 20;",
         "example": "SELECT * FROM student WHERE age >= 20;",
         "tip": "조건에 맞는 데이터만 조회할 때 사용해요."
     },
+
     "GROUP BY": {
         "description": "같은 값을 가진 데이터끼리 그룹으로 묶는 명령어",
         "syntax": "SELECT department FROM student GROUP BY department;",
         "example": "SELECT department, COUNT(*) FROM student GROUP BY department;",
         "tip": "COUNT, SUM, AVG 등의 집계 함수와 자주 사용해요."
     },
+
     "ORDER BY": {
         "description": "조회 결과를 특정 기준으로 정렬하는 명령어",
         "syntax": "SELECT * FROM student ORDER BY age DESC;",
         "example": "SELECT * FROM student ORDER BY age ASC;",
         "tip": "ASC는 오름차순, DESC는 내림차순이에요."
     },
+
     "JOIN": {
         "description": "두 개 이상의 테이블을 연결하는 명령어",
         "syntax": "SELECT * FROM A INNER JOIN B ON A.id = B.id;",
         "example": "SELECT * FROM student INNER JOIN department ON student.dept_id = department.id;",
         "tip": "공통된 컬럼을 기준으로 테이블을 연결해요."
     },
+
     "INSERT": {
         "description": "테이블에 새로운 데이터를 추가하는 명령어",
         "syntax": "INSERT INTO student (name, age) VALUES ('Kim', 20);",
         "example": "INSERT INTO student (name, age) VALUES ('Kim', 20);",
         "tip": "VALUES 뒤에 삽입할 값을 작성해요."
     },
+
     "UPDATE": {
         "description": "기존 테이블의 데이터를 수정하는 명령어",
         "syntax": "UPDATE student SET age = 21 WHERE id = 1;",
         "example": "UPDATE student SET age = 21 WHERE id = 1;",
         "tip": "WHERE를 생략하면 모든 행이 수정될 수 있어요."
     },
+
     "DELETE": {
         "description": "테이블의 데이터를 삭제하는 명령어",
         "syntax": "DELETE FROM student WHERE id = 1;",
         "example": "DELETE FROM student WHERE id = 1;",
         "tip": "WHERE를 생략하면 모든 행이 삭제될 수 있어요."
     },
+
     "PIVOT": {
         "description": "행 데이터를 열 형태로 변환하는 연산자",
         "syntax": "SELECT * FROM table_name PIVOT (...);",
         "example": "SELECT * FROM sales PIVOT (SUM(amount) FOR year IN ([2024], [2025])) AS p;",
         "tip": "SQL Server에서 행과 열의 형태를 바꿀 때 사용해요."
     },
+
     "UNPIVOT": {
         "description": "열 데이터를 행 형태로 변환하는 연산자",
         "syntax": "SELECT * FROM table_name UNPIVOT (...);",
         "example": "SELECT * FROM sales UNPIVOT (amount FOR year IN ([2024], [2025])) AS u;",
         "tip": "PIVOT과 반대되는 개념이에요."
     },
+
     "PARTITION BY": {
         "description": "윈도우 함수에서 데이터를 그룹별로 나누는 구문",
         "syntax": "OVER (PARTITION BY department)",
         "example": "SELECT name, RANK() OVER (PARTITION BY department ORDER BY score DESC) FROM student;",
         "tip": "GROUP BY와 달리 행을 합치지 않아요."
     },
+
     "ROW_NUMBER": {
         "description": "각 행에 순번을 부여하는 윈도우 함수",
         "syntax": "ROW_NUMBER() OVER (ORDER BY age)",
         "example": "SELECT ROW_NUMBER() OVER (ORDER BY age) FROM student;",
         "tip": "각 행에 서로 다른 순번을 부여해요."
     },
+
     "RANK": {
         "description": "순위를 부여하는 윈도우 함수",
         "syntax": "RANK() OVER (ORDER BY score DESC)",
         "example": "SELECT RANK() OVER (ORDER BY score DESC) FROM student;",
         "tip": "동점자가 있으면 다음 순위를 건너뛰어요."
     },
+
     "DENSE_RANK": {
         "description": "중간 순위를 건너뛰지 않고 순위를 부여하는 함수",
         "syntax": "DENSE_RANK() OVER (ORDER BY score DESC)",
@@ -192,25 +206,33 @@ LESSONS = {
 
 SQL_EXAMPLES = {
     "기본 SELECT": "SELECT * FROM student;",
+
     "컬럼 지정 조회": "SELECT name, age FROM student;",
+
     "조건 검색": "SELECT * FROM student WHERE age >= 20;",
+
     "정렬하기": "SELECT * FROM student ORDER BY age DESC;",
+
     "그룹화": "SELECT department, COUNT(*) FROM student GROUP BY department;",
+
     "테이블 조인": """
 SELECT student.name, department.dept_name
 FROM student
 INNER JOIN department
 ON student.dept_id = department.id;
 """,
+
     "데이터 추가": """
 INSERT INTO student (name, age)
 VALUES ('Kim', 20);
 """,
+
     "데이터 수정": """
 UPDATE student
 SET age = 21
 WHERE id = 1;
 """,
+
     "데이터 삭제": """
 DELETE FROM student
 WHERE id = 1;
@@ -239,24 +261,20 @@ def mask_comments_and_strings(sql):
 
 
 # ==========================================
-# 6. FROM 뒤 테이블명 검사
+# 6. FROM 뒤 테이블명 및 별칭 검사
 # ==========================================
 
 def check_from_table(after_from):
 
-    # 첫 번째 테이블 이름
+    identifier = (
+        r"(?:\[[^\]]+\]|"
+        r"[A-Za-z가-힣_][A-Za-z가-힣0-9_$#]*)"
+    )
+
+    # 테이블명 또는 스키마.테이블명
     table_pattern = re.compile(
-        r"""
-        \s*
-        (
-            \[[^\]]+\]
-            |
-            \#[A-Za-z0-9_]+
-            |
-            [A-Za-z가-힣_][A-Za-z가-힣0-9_$]*
-        )
-        """,
-        re.VERBOSE
+        r"\s*(" + identifier +
+        r"(?:\s*\.\s*" + identifier + r")*)"
     )
 
     table_match = table_pattern.match(after_from)
@@ -267,73 +285,52 @@ def check_from_table(after_from):
             "wrong": ""
         }
 
-    rest = after_from[table_match.end():]
-
-    # 스키마.테이블 형식 허용
-    schema_table = re.match(
-        r"\s*\.\s*(?:\[[^\]]+\]|[A-Za-z가-힣_][\w$]*)",
-        rest
-    )
-
-    if schema_table:
-        rest = rest[schema_table.end():]
-
-    # 두 번째 단어가 있으면 AS 별칭인지 확인
-    rest = rest.lstrip()
+    rest = after_from[table_match.end():].strip()
 
     if not rest:
         return None
 
-    # FROM 뒤에 WHERE, JOIN 등 다른 SQL 구문이 오는 경우
-    clause_keywords = (
-        r"WHERE|INNER|LEFT|RIGHT|FULL|CROSS|JOIN|"
-        r"GROUP|ORDER|HAVING|UNION|EXCEPT|INTERSECT|"
-        r"OPTION|PIVOT|UNPIVOT"
-    )
-
-    clause_match = re.match(
-        r"(" + clause_keywords + r")\b",
-        rest,
+    # 별칭 없이 이어질 수 있는 SQL 구문
+    clause_pattern = re.compile(
+        r"^(WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
+        r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
+        r"INTERSECT|OPTION|PIVOT|UNPIVOT|"
+        r"ON|FOR|;)\b?",
         re.IGNORECASE
     )
 
-    if clause_match:
+    if clause_pattern.match(rest):
         return None
 
-    # AS 별칭 허용
-    alias_match = re.match(
-        r"AS\s+([A-Za-z가-힣_][A-Za-z가-힣0-9_$]*)",
-        rest,
+    # AS 유무와 관계없이 별칭 허용
+    alias_pattern = re.compile(
+        r"^(?:AS\s+)?"
+        r"(?:\[[^\]]+\]|[A-Za-z가-힣_][A-Za-z가-힣0-9_$#]*)",
         re.IGNORECASE
     )
 
+    alias_match = alias_pattern.match(rest)
+
     if alias_match:
+
         remainder = rest[alias_match.end():].strip()
 
-        # 별칭 뒤에 다른 단어가 또 있으면 오류
-        if remainder and not re.match(
-            r"^(WHERE|INNER|LEFT|RIGHT|FULL|CROSS|JOIN|GROUP|ORDER|HAVING)\b",
+        # 별칭 뒤에는 SQL 절 또는 문장 끝이 와야 함
+        if not remainder:
+            return None
+
+        if re.match(
+            r"^(WHERE|INNER|LEFT|RIGHT|FULL|CROSS|"
+            r"JOIN|GROUP|ORDER|HAVING|UNION|EXCEPT|"
+            r"INTERSECT|OPTION|PIVOT|UNPIVOT|ON)\b",
             remainder,
             re.IGNORECASE
         ):
-            return {
-                "type": "invalid_table_name",
-                "wrong": remainder.split()[0]
-            }
+            return None
 
-        return None
-
-    # AS 없이 별칭을 작성한 경우
-    # QQQ에서는 초보자용 규칙으로 허용하지 않음
-    second_word = re.match(
-        r"([A-Za-z가-힣_][A-Za-z가-힣0-9_$]*)",
-        rest
-    )
-
-    if second_word:
         return {
             "type": "invalid_table_name",
-            "wrong": second_word.group(1)
+            "wrong": remainder.split()[0]
         }
 
     return None
@@ -375,13 +372,13 @@ def find_keyword_typos(sql):
             statement_match.start() + select_match.end()
         )
 
+        # 정상적인 FROM이 있는지 검사
         from_match = re.search(
             r"\bFROM\b",
             after_select,
             re.IGNORECASE
         )
 
-        # FROM이 정상적으로 존재하는 경우
         if from_match:
 
             after_from = after_select[from_match.end():]
@@ -411,7 +408,7 @@ def find_keyword_typos(sql):
             base_position + leading.end()
         )
 
-        # SELECT * 다음 잘못된 FROM 키워드 검사
+        # SELECT * 다음 잘못된 FROM 키워드
         star_pattern = re.match(
             r"\s*\*\s+(" + identifier + r")\s+(" + identifier + r")",
             content
@@ -427,7 +424,7 @@ def find_keyword_typos(sql):
 
             continue
 
-        # SELECT name, age 다음 잘못된 FROM 키워드 검사
+        # SELECT name, age 다음 잘못된 FROM 키워드
         columns_pattern = re.match(
             r"\s*((?:" + identifier +
             r"\s*,\s*)+" + identifier +
@@ -443,8 +440,6 @@ def find_keyword_typos(sql):
                 "position": content_position + columns_pattern.start(2),
                 "wrong": columns_pattern.group(2)
             })
-
-            continue
 
     return results
 
@@ -574,12 +569,14 @@ sql_code = st.text_area(
 col1, col2 = st.columns(2)
 
 with col1:
+
     check_button = st.button(
         "🔍 SQL 오류 검사",
         use_container_width=True
     )
 
 with col2:
+
     clear_button = st.button(
         "초기화",
         use_container_width=True
@@ -587,6 +584,7 @@ with col2:
 
 
 if clear_button:
+
     st.session_state["sql_input"] = ""
     st.rerun()
 
@@ -632,12 +630,9 @@ if check_button:
 
                     st.markdown(
                         f"""
-                        **테이블명 형식 오류:** `{finding['wrong']}`
+                        **테이블명 뒤의 추가 입력을 확인해 주세요:** `{finding['wrong']}`
 
-                        FROM 뒤에는 테이블명을 하나만 작성해 주세요.
-                        별칭을 사용하려면 `AS`를 붙여 주세요.
-
-                        예: `FROM student AS s`
+                        테이블 별칭을 사용하려면 별칭 하나만 작성해 주세요.
                         """
                     )
 
@@ -682,7 +677,7 @@ if check_button:
             )
 
             st.caption(
-                "이 검사는 일부 SQL 문법을 확인하는 도구이며, "
+                "이 검사는 SQL 문법의 일부를 확인하는 도구이며, "
                 "실제 데이터베이스 실행 결과까지 보장하지는 않아요."
             )
 
